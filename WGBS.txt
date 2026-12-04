@@ -1,0 +1,32 @@
+1）clean reads with SOAPnuke（v2.0.7）：
+git clone https://github.com/BGI-flexlab/SOAPnuke.git
+cd SOAPnuke
+ 
+// Considering rarely been used and complex compile dependency, we turn off filterHts module by default.
+// If you want to use filterHts module, please set USEHTS true in Makefile like this:
+// USEHTS=true
+ 
+make
+
+      SOAPnuke filter -1 DP8450010693TL_L01_59_1.fq.gz -2 DP8450010693TL_L01_59_2.fq.gz -l 5 -q 0.5 -n 0.1 -f AAGTCGGAGGCCAAGCGGTCTTAGGAAGACAA -r AAGTCGGATCGTAGCCATGTCGTTCTGTGAGCCAAGGAGTTG -t 0,0,20,0 -Q 2 -G 2 -T 6 --seqType 0 -o . -C DP8450010693TL_L01_59_1.clean.fq.gz -D DP8450010693TL_L01_59_2.clean.fq.gz
+
+2）reads mapping with BitMapperBS（v1.0.2.3）and samtools（v1.16）：
+conda install -c bioconda bitmapperbs
+
+      bitmapperBS --search hg38_noalt_withrandom.fasta --seq1 DP8450010693TL_L01_59_1.clean.fq.gz --seq2 DP8450010693TL_L01_59_2.clean.fq.gz -t 8 --bam --mapstats DP8450010693TL_L01_59.BitMapperBS.PE.stats -o DP8450010693TL_L01_59.raw.bam
+
+      samtools addreplacerg -@ 8 -r '@RG\tID:DP8450010693TL_L01_59\tLB:SP2302231765\tPU:DP8450010693TL_L01\tSM:WX-T000007-52-DNA\tCN:BGI' DP8450010693TL_L01_59.raw.bam -o 02.BitBS/DP8450010693TL_L01_59.addrg.bam
+
+      samtools sort -@ 8 --output-fmt BAM DP8450010693TL_L01_59.addrg.bam -o DP8450010693TL_L01_59.sort.bam
+
+      samtools index -b -@ 8 DP8450010693TL_L01_59.sort.bam
+
+3）remove duplicated reads with sambamba（v0.8.2）：
+     conda install -c bioconda sambamba
+
+      sambamba markdup --remove-duplicates -t 8 -l 6 --hash-table-size=5000000 --overflow-list-size=20000000 --sort-buffer-size=4096 --tmpdir=WX-T000007-52-DNA.rmdup.tmp  FP200002655_L01_4.sort.bam  DP8450010693TL_L01_59.sort.bam  DP8450012240BR_L01_59.sort.bam  FP200009100_L01_59.sort.bam  WX-T000007-52-DNA.rmdup.bam
+
+4）extract cytosine_report with MethylDackel （v0.5.1）：
+      conda install -c bioconda methyldackel
+
+      MethylDackel extract -@ 4 --CHG --CHH --cytosine_report -o WX-T000007-52-DNA hg38_noalt_withrandom.fasta WX-T000007-52-DNA.rmdup.bam
